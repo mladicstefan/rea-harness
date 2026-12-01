@@ -58,7 +58,7 @@ quant, KV cache `q8_0`.
 | `models/qwen3-5-9b-abliterated.sh` | Qwen3.5-9B abliterated (dense) | 256k | GPU-only | Fits entirely on GPU with headroom. Fast at normal context; slows at very long context (~16 tok/s near 380k in testing). An extended 384k YaRN variant was removed (unstable / quality regression). |
 | `models/qwen3-6-35b-a3b-abliterated.sh` | Qwen3.6-35B-A3B abliterated (MoE, 8 of 256 experts active) | 256k default (native; `CTX=` to change) | hybrid GPU+CPU via `-ncmoe` | Expert FFN tensors live in RAM; non-expert weights + KV on GPU. KV is cheap (2 KV heads): ~1.36GB at 128k, ~2.72GB at 256k. Tune placement with `NCMOE`, context with `CTX`. See sweep below. |
 | `models/qwen3-8-27b-turbo-fable-cold-fusion-735-882-heretic-uncensored-neo-coder-max-mtp.sh` | DavidAU Qwen3.8-27B TURBO Fable-Cold-Fusion (dense, Heretic/uncensored) | 64k | GPU-only, MTP self-speculation | IQ2_M (~12GB weights). Uses the model's NextN/MTP head via `--spec-type mtp`; card default reasoning (`xhigh`, `preserve_thinking` on). **128k OOMs on 16GB** with q8_0 KV (weights 11GB + 4.8GB KV); use `-ctk q4_0 -ctv q4_0` or lower `-c`. Keep temp ≤1, rep pen off or MTP acceptance drops. |
-| `models/qwen3-8-flash-next-abliterated-uncensored-turbo-brilliance-50x-reasoning-instruct-gsq-rco.sh` | DavidAU Qwen3.8-Flash-Next Abliterated/Uncensored Turbo-Brilliance GSQ-RCO (MoE, 125B) | 128k (`CTX=` to change) | **Strata** engine: hot experts on GPU, all experts mmap'd from RAM/SSD, MTP draft | IQ3_S (~78GB, 2 shards). Not llama.cpp: the script derives `Strata/strata-iq3_s.128k.json` from the config Strata's setup wrote (`strata-iq3_s.json`, 64k) and runs `serve/server.py` on 0.0.0.0:8080. KV is ~13 KB/token (GDN + sparse attention), so 128k costs ~1.7GB VRAM, ~0.85GB more than Strata's 64k default, taken from the auto-sized expert cache (~10% fewer slots). Sampling defaults are the DavidAU card's (temp 1.0, top_p 0.95, top_k 64 = Strata's cap, min_p 0.05, no repeat penalty); without a `sampling` block Strata decodes greedy for clients that send none, like Pi. Needs a finished `./setup.sh` in `~/code/Strata` first. |
+| `models/qwen3-8-flash-next-abliterated-uncensored-turbo-brilliance-50x-reasoning-instruct-gsq-rco.sh` | DavidAU Qwen3.8-Flash-Next Abliterated/Uncensored Turbo-Brilliance GSQ-RCO (MoE, 125B) | 128k (`CTX=` to change) | **Strata** engine: hot experts on GPU, all experts mmap'd from RAM/SSD, MTP draft | IQ3_S (~78GB, 2 shards). Not llama.cpp: the script derives `Strata/strata-iq3_s.128k.json` from the config Strata's setup wrote (`strata-iq3_s.json`, 64k) and runs `serve/server.py` on 0.0.0.0:8080. KV is ~13 KB/token (GDN + sparse attention), so 128k costs ~1.7GB VRAM, ~0.85GB more than Strata's 64k default, taken from the auto-sized expert cache (~10% fewer slots). Sampling defaults are the DavidAU card's (temp 1.0, top_p 0.95, top_k 64 = Strata's cap, min_p 0.05, no repeat penalty); without a `sampling` block Strata decodes greedy for clients that send none, like Pi. Reasoning effort `xhigh` (the template's top level and default; GSQ-RCO is tuned for it) via `THINKING=`. Needs a finished `./setup.sh` in `~/code/Strata` first. |
 
 ### Qwen3.6-35B-A3B MoE placement sweep
 
@@ -156,7 +156,7 @@ Put projects under `./workspace` on the host (`WORKSPACE` in `.env`). Files are 
 | Path | Contents |
 |---|---|
 | `/data/pi` | Pi agent dir: `settings.json`, `models.json`, `mcp.json`, `auth.json`, `sessions/`, `git/` (superpowers package) |
-| `/data/home/.agents/skills` | REA's `reverse-engineer-anything` skill (symlinked from `~/.agents`) |
+| `/data/home/.agents/skills` | REA's `reverse-engineer-anything` skill and the repo's `docker/seed/skills/` ([find-skills](https://github.com/vercel-labs/skills), re-copied on every boot) (symlinked from `~/.agents`) |
 | `/data/chromium` | Chromium profile (cookies/logins survive restarts) |
 | `/data/rea` | REA evidence / Ghidra projects |
 
@@ -179,7 +179,7 @@ by `docker/render-config.sh`, which also overwrites `APPEND_SYSTEM.md` with the 
 | `PI_COMPACTION_RESERVE` / `PI_COMPACTION_KEEP_RECENT` | `6144` / `8192` | compaction thresholds sized for 32k |
 | `REA_TOOL_FAMILIES` | `browser,electron,application,javascript-runtime,session` | REA family scope (`native,artifact,...` need Ghidra/Hopper) |
 | `CHROME_SLIM` | `0` | `1` = Chrome DevTools MCP exposes only 3 tools |
-| `PI_THINKING` | `off` | thinking level passed to `pi` by `attach.sh` |
+| `PI_THINKING` | `off` | thinking level passed to `pi` by `attach.sh`; a model script that sets `THINKING="${THINKING:-level}"` overrides it via `start.sh` (the Strata GSQ-RCO script sets `xhigh`) |
 
 Changing `.env` and running `docker compose up -d` (recreate) applies the new values.
 

@@ -14,6 +14,8 @@ set_env() { sed -i -E "s|^$1=.*|$1=$2|" .env; }
 # Context: scripts with a `CTX="${CTX:-N}"` default expose it there; dense
 # scripts just hardcode `-c N`.
 ctx_of() { local c; c="$(sed -nE 's/^CTX="\$\{CTX:-([0-9]+)\}".*/\1/p' "$1" | head -1)"; [ -n "$c" ] || c="$(flag "$1" -c)"; echo "$c"; }
+# Thinking level: scripts with a `THINKING="${THINKING:-level}"` default set Pi's PI_THINKING; others leave .env alone.
+thinking_of() { sed -nE 's/^THINKING="\$\{THINKING:-([a-z]+)\}".*/\1/p' "$1" | head -1; }
 # Alias: Strata scripts set `ALIAS=` (its model name lives in a JSON config); llama-server scripts pass --alias.
 alias_of() { local a; a="$(sed -nE 's/^ALIAS=(.*)/\1/p' "$1" | head -1)"; [ -n "$a" ] || a="$(flag "$1" --alias)"; echo "$a"; }
 engine_of() { if grep -q serve/server.py "$1"; then echo strata; else echo ik_llama.cpp; fi; }
@@ -66,6 +68,7 @@ fi
 set_env LOCAL_LLM_MODEL "$alias"
 set_env LOCAL_LLM_CONTEXT_WINDOW "$ctx"
 set_env PI_COMPACTION_KEEP_RECENT "$(( ctx / 4 ))"
+thinking="$(thinking_of "$script")"; [ -z "$thinking" ] || set_env PI_THINKING "$thinking"
 
 # --wait: Pi's config is rendered during boot, so attaching earlier reads the old one.
 docker compose up -d --wait

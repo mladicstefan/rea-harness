@@ -22,6 +22,10 @@ if [ ! -e "$HOME/.agents" ]; then
   ln -s "$DATA/home/.agents" "$HOME/.agents"
 fi
 
+# Repo-vendored skills, refreshed every boot so existing volumes get them too.
+mkdir -p "$DATA/home/.agents/skills"
+cp -r /docker/seed/skills/. "$DATA/home/.agents/skills/"
+
 # 2. Render Pi config from the environment (every boot).
 /docker/render-config.sh
 
